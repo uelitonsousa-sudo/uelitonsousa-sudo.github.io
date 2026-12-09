@@ -151,7 +151,7 @@ const LEAGUES=[
  {c:'fra.1',n:'Ligue 1',col:'#ca8a04'},
  {c:'uefa.champions',n:'Champions League',col:'#1d4ed8'},
  {c:'uefa.nations',n:'Nations League',col:'#0f766e'},
- {c:'mundial',n:'Mundial de Clubes',col:'#b45309',ko:true,alts:['fifa.intercontinental_cup','fifa.intercontinental','fifa.cwc'],from:'20260801',to:'20261231'}
+ {c:'fifa.intercontinental_cup',n:'Mundial de Clubes',col:'#b45309',ko:true,days:['20261209','20261212','20261216']}
 ];
 const DEF_CH='ESPN Brasil | @ESPNBrasil\nTNT Sports Brasil | @TNTSportsBR\nCazéTV | @CazeTV';
 const API='https://site.api.espn.com/apis/';
@@ -200,9 +200,14 @@ async function realCode(code){
   throw new Error('não encontrei esta competição na ESPN');
 }
 async function allEvents(code){
-  const L=lg(code),rc=await realCode(code);
-  const d=await api(`site/v2/sports/soccer/${rc}/scoreboard?dates=${L.from}-${L.to}`,60000);
-  return (d.events||[]).sort((a,b)=>new Date(a.date)-new Date(b.date)).map(e=>(e._lg=code,e));
+  const L=lg(code),base=`site/v2/sports/soccer/${code}/scoreboard`;
+  const paths=[base,...(L.days||[]).map(d=>`${base}?dates=${d}`)];
+  const rs=await Promise.allSettled(paths.map(p=>api(p,60000)));
+  const ok=rs.filter(r=>r.status==='fulfilled');
+  if(!ok.length)throw rs[0].reason;
+  const seen=new Set(),all=[];
+  ok.forEach(r=>(r.value.events||[]).forEach(e=>{if(!seen.has(e.id)){seen.add(e.id);all.push(e)}}));
+  return all.sort((a,b)=>new Date(a.date)-new Date(b.date)).map(e=>(e._lg=code,e));
 }
 /* Vários formatos de consulta de datas; usa o primeiro que a ESPN aceitar e lembra dele. */
 let evMode=+store.get('evMode','0');
