@@ -31,18 +31,28 @@ a{color:inherit}
 <style>
 header{background:var(--top);color:#fff;position:sticky;top:0;z-index:10;padding-top:env(safe-area-inset-top)}
 .bar{display:flex;align-items:center;gap:12px;padding:12px max(4vw,14px) 6px;max-width:1100px;margin:auto}
-.bar h1{margin:0;font-size:28px;letter-spacing:.5px;flex:1;line-height:1}
+.bar h1{margin:0;font-size:28px;white-space:nowrap;letter-spacing:.5px;flex:1;line-height:1}
 .bar h1 b{color:#4ade80}
 .icon{background:#ffffff1a;border:0;border-radius:10px;min-width:44px;height:40px;color:#fff;font-weight:600;padding:0 12px}
-.leagues{display:flex;gap:6px;overflow-x:auto;padding:6px max(4vw,14px) 12px;max-width:1100px;margin:auto;scrollbar-width:none}
+.leagues{display:flex;gap:6px;overflow-x:auto;padding:6px 52px 12px max(4vw,14px);scroll-padding-inline:52px;max-width:1100px;margin:auto;scrollbar-width:none}
 .leagues::-webkit-scrollbar{display:none}
 .lg{flex:none;border:0;border-radius:999px;padding:9px 14px;background:#ffffff14;color:#d9e5dd;font-weight:600;font-size:14px;white-space:nowrap;min-height:40px}
 .lg[aria-pressed=true]{background:#fff;color:#0f1a14}
+.lgwrap{position:relative;max-width:1100px;margin:auto}
+.lgwrap::before,.lgwrap::after{content:"";position:absolute;top:0;bottom:6px;width:56px;pointer-events:none;z-index:1;opacity:0;transition:opacity .2s}
+.lgwrap::before{left:0;background:linear-gradient(90deg,var(--top) 35%,transparent)}
+.lgwrap::after{right:0;background:linear-gradient(270deg,var(--top) 35%,transparent)}
+.lgwrap.canL::before,.lgwrap.canR::after{opacity:1}
+.lgarrow{position:absolute;top:8px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;background:#4ade80;color:#0f1a14;font-size:22px;font-weight:700;line-height:1;display:none;box-shadow:0 2px 8px #0008}
+.lgarrow.l{left:6px}.lgarrow.r{right:6px}
+.lgwrap.canL .lgarrow.l,.lgwrap.canR .lgarrow.r{display:block}
+.lgwrap.canR .lgarrow.r{animation:nudge 1.6s ease-in-out 3}
+@keyframes nudge{50%{transform:translateX(4px)}}
 .lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
 </style>
 <header>
   <div class="bar"><h1>MEU <b>PLACAR</b></h1><button class="icon" id="refresh" title="Atualizar">↻</button><button class="icon" id="cfg" title="Canais do YouTube">Canais</button></div>
-  <nav class="leagues" id="leagues"></nav>
+  <div class="lgwrap" id="lgwrap"><button class="lgarrow l" id="lgL" aria-label="Ver campeonatos anteriores">‹</button><nav class="leagues" id="leagues"></nav><button class="lgarrow r" id="lgR" aria-label="Ver mais campeonatos">›</button></div>
 </header>
 
 <style>
@@ -140,7 +150,8 @@ const LEAGUES=[
  {c:'ger.1',n:'Bundesliga',col:'#dc2626'},
  {c:'fra.1',n:'Ligue 1',col:'#ca8a04'},
  {c:'uefa.champions',n:'Champions League',col:'#1d4ed8'},
- {c:'uefa.nations',n:'Nations League',col:'#0f766e'}
+ {c:'uefa.nations',n:'Nations League',col:'#0f766e'},
+ {c:'mundial',n:'Mundial de Clubes',col:'#b45309',ko:true,alts:['fifa.intercontinental_cup','fifa.intercontinental','fifa.cwc'],from:'20260801',to:'20261231'}
 ];
 const DEF_CH='ESPN Brasil | @ESPNBrasil\nTNT Sports Brasil | @TNTSportsBR\nCazéTV | @CazeTV';
 const API='https://site.api.espn.com/apis/';
@@ -176,10 +187,27 @@ async function api(path,ttl=30000){
   }
   throw last;
 }
+/* Competições sem código fixo na ESPN: testa os candidatos e guarda o que tiver jogos. */
+const resolved={};
+async function realCode(code){
+  const L=lg(code);if(!L||!L.alts)return code;
+  if(resolved[code])return resolved[code];
+  const saved=store.get('rc:'+code,'');if(saved)return resolved[code]=saved;
+  for(const c of L.alts){
+    try{const d=await api(`site/v2/sports/soccer/${c}/scoreboard?dates=${L.from}-${L.to}`,600000);
+      if((d.events||[]).length){store.set('rc:'+code,c);return resolved[code]=c}}catch(e){}
+  }
+  throw new Error('não encontrei esta competição na ESPN');
+}
+async function allEvents(code){
+  const L=lg(code),rc=await realCode(code);
+  const d=await api(`site/v2/sports/soccer/${rc}/scoreboard?dates=${L.from}-${L.to}`,60000);
+  return (d.events||[]).sort((a,b)=>new Date(a.date)-new Date(b.date)).map(e=>(e._lg=code,e));
+}
 /* Vários formatos de consulta de datas; usa o primeiro que a ESPN aceitar e lembra dele. */
 let evMode=+store.get('evMode','0');
 async function events(code,date){
-  const base=`site/v2/sports/soccer/${code}/scoreboard`;
+  const base=`site/v2/sports/soccer/${await realCode(code)}/scoreboard`;
   const modes=[
     ()=>[`${base}?dates=${ymd(addDays(date,-1))}-${ymd(addDays(date,1))}`],
     ()=>[-1,0,1].map(n=>`${base}?dates=${ymd(addDays(date,n))}`),
@@ -214,8 +242,14 @@ function ytLinks(q,extra=true){
 function nav(){
   const items=[{c:'hoje',n:'Hoje',col:'#4ade80'},...LEAGUES];
   $('#leagues').innerHTML=items.map(l=>`<button class="lg" data-v="${l.c}" aria-pressed="${S.view===l.c}"><i style="background:${l.col}"></i>${esc(l.n)}</button>`).join('');
-  const on=$('#leagues [aria-pressed=true]');on&&on.scrollIntoView({inline:'center',block:'nearest'});
+  const on=$('#leagues [aria-pressed=true]');on&&on.scrollIntoView({inline:'center',block:'nearest'});setTimeout(()=>typeof lgEdges==='function'&&lgEdges(),350);
 }
+const lgEl=$('#leagues'),lgW=$('#lgwrap');
+function lgEdges(){const max=lgEl.scrollWidth-lgEl.clientWidth;lgW.classList.toggle('canL',lgEl.scrollLeft>4);lgW.classList.toggle('canR',lgEl.scrollLeft<max-4)}
+lgEl.addEventListener('scroll',lgEdges,{passive:true});
+const lgRO=new ResizeObserver(lgEdges);lgRO.observe(lgEl);
+$('#lgL').addEventListener('click',()=>lgEl.scrollBy({left:-lgEl.clientWidth*.7,behavior:'smooth'}));
+$('#lgR').addEventListener('click',()=>lgEl.scrollBy({left:lgEl.clientWidth*.7,behavior:'smooth'}));
 $('#leagues').addEventListener('click',e=>{const b=e.target.closest('.lg');if(!b)return;S.view=b.dataset.v;store.set('view',S.view);S.tab=store.get('tab:'+S.view,'jogos');nav();render()});
 
 function dateBar(){
@@ -254,10 +288,16 @@ async function render(){
   const m=$('#main');
   if(S.view==='hoje')return renderToday(m);
   const L=lg(S.view);document.documentElement.style.setProperty('--acc',L.col);
-  m.innerHTML=`<div class="tabs"><button data-tab="jogos" aria-pressed="${S.tab==='jogos'}">Jogos</button><button data-tab="tabela" aria-pressed="${S.tab==='tabela'}">Classificação</button></div><div id="body"><p class="load">Carregando…</p></div>`;
+  m.innerHTML=`<div class="tabs"><button data-tab="jogos" aria-pressed="${S.tab==='jogos'}">Jogos</button><button data-tab="tabela" aria-pressed="${S.tab==='tabela'}">${L.ko?'Todos os jogos':'Classificação'}</button></div><div id="body"><p class="load">Carregando…</p></div>`;
   const body=$('#body');
   try{
-    if(S.tab==='tabela')body.innerHTML=await standingsHTML(L);
+    if(S.tab==='tabela'&&L.ko){
+      const list=await allEvents(L.c);remember(list);
+      const byDay={};list.forEach(e=>{const k=new Date(e.date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'});(byDay[k]=byDay[k]||[]).push(e)});
+      body.innerHTML=list.length?Object.entries(byDay).map(([d,l])=>`<h2>${esc(d.charAt(0).toUpperCase()+d.slice(1))}</h2><div class="grid">${l.map(matchCard).join('')}</div>`).join('')
+        +`<p class="note">Competição em mata-mata: não tem tabela de pontos.</p>`:`<div class="empty">Nenhum jogo encontrado.</div>`;
+    }
+    else if(S.tab==='tabela')body.innerHTML=await standingsHTML(L);
     else{
       const list=await events(L.c,S.date);remember(list);S.hasLive=list.some(e=>e.status?.type?.state==='in');
       body.innerHTML=dateBar()+(list.length?`<div class="grid">${list.map(matchCard).join('')}</div>`:`<div class="empty">Nenhum jogo de ${esc(L.n)} neste dia.</div>`)
@@ -326,7 +366,7 @@ async function openMatch(code,id){
     <div id="det"><p class="load">Carregando estatísticas…</p></div></div>`;
   $('#sheet').classList.add('on');document.body.style.overflow='hidden';
   try{
-    const s=await api(`site/v2/sports/soccer/${code}/summary?event=${encodeURIComponent(id)}`,20000);
+    const s=await api(`site/v2/sports/soccer/${await realCode(code)}/summary?event=${encodeURIComponent(id)}`,20000);
     $('#det').innerHTML=summaryHTML(e,s,h,a);
   }catch(err){$('#det').innerHTML=errHTML(err)}
 }
