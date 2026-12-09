@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.uelitonsousa_sudo.meuplacar.twa",
+        "sha256_cert_fingerprints": ["0D:A8:26:EF:07:7A:9F:82:FC:F6:D0:9F:CC:C7:BA:B5:4B:07:7C:11:18:8A:40:F6:7F:80:87:F7:94:62:1B:66"]
+      }
+    }]
