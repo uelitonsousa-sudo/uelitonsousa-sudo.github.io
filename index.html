@@ -86,6 +86,11 @@ h2 i{width:12px;height:12px;border-radius:3px;flex:none}
 .yt a::before{content:"▶";font-size:11px}
 .note{font-size:13px;color:var(--mut)}
 .fv{color:#f59e0b;margin-right:4px}
+.btn.find{display:block;text-align:center;text-decoration:none;width:100%;margin:4px 0 8px;background:#2563eb;color:#fff}
+.tvl{grid-column:1/-1;font-size:12px;color:var(--mut);border-top:1px dashed var(--line);padding-top:6px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yt a.tvc,.yt span.tvc{background:light-dark(#e0e7ff,#1e2550);color:light-dark(#1e3a8a,#c7d2fe);border:0}
+.yt a.tvc::before,.yt a.q::before{content:none}
+.tvc{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:999px;background:light-dark(#e0e7ff,#1e2550);color:light-dark(#1e3a8a,#c7d2fe);font-weight:600;font-size:14px;text-decoration:none}
 .lg.edit{background:none;border:1px dashed #ffffff55;color:#d9e5dd}
 .fhead{display:flex;align-items:center;gap:12px;margin:22px 0 8px}
 .fhead img{width:40px;height:40px;object-fit:contain}
@@ -202,6 +207,36 @@ const LEAGUES=[
  {c:'nfl',n:'NFL',sport:'football',col:'#4f46e5'},
  {c:'f1',n:'Fórmula 1',sport:'racing',col:'#e10600',f1:true}
 ];
+/* Onde assistir no Brasil (temporada 2026/27). Direitos por competição; o jogo exato pode variar. */
+const SVC={
+  globo:['Globo','https://globoplay.globo.com/'],globoplay:['Globoplay','https://globoplay.globo.com/'],
+  premiere:['Premiere','https://globoplay.globo.com/'],sportv:['sportv','https://globoplay.globo.com/'],
+  getv:['ge tv','https://www.youtube.com/@getv'],record:['Record','https://www.playplus.com/'],
+  caze:['CazéTV','https://www.youtube.com/@CazeTV'],prime:['Prime Video','https://www.primevideo.com/'],
+  disney:['ESPN / Disney+','https://www.disneyplus.com/pt-br'],hbo:['HBO Max','https://www.hbomax.com/br/pt'],
+  tnt:['TNT / Space','https://www.hbomax.com/br/pt'],tntyt:['TNT Sports (YouTube)','https://www.youtube.com/@TNTSportsBR'],
+  sbt:['SBT / +SBT','https://www.sbt.com.br/'],onefootball:['OneFootball','https://onefootball.com/pt-br'],
+  xsports:['Xsports',''],netflix:['Netflix (jogos especiais)','https://www.netflix.com/br/'],
+  gamepass:['NFL Game Pass (DAZN)','https://www.dazn.com/pt-BR'],f1tv:['F1 TV Pro','https://f1tv.formula1.com/']
+};
+const WATCH={
+  'bra.1':['globo','premiere','sportv','getv','record','caze','prime'],
+  'eng.1':['disney','caze'],'esp.1':['caze'],'ita.1':['disney','caze'],
+  'ger.1':['sportv','caze','onefootball','xsports'],'fra.1':['caze','xsports'],
+  'uefa.champions':['hbo','tnt','sbt','tntyt'],
+  'copadobrasil':['globo','sportv','premiere','prime'],
+  'fifa.intercontinental_cup':['globo','caze'],
+  'nfl':['disney','sportv','getv','globoplay','netflix','gamepass'],
+  'f1':['globo','sportv','globoplay','f1tv']
+};
+const watchNames=code=>(WATCH[code]||[]).map(k=>SVC[k][0]);
+function watchHTML(code,q){
+  const chips=(WATCH[code]||[]).map(k=>{const[n,u]=SVC[k];return u?`<a class="tvc" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`:`<span class="tvc">${esc(n)}</span>`}).join('');
+  const g='https://www.google.com/search?q='+encodeURIComponent('onde assistir '+q);
+  return `<h3>Onde assistir</h3>
+    <a class="btn find" href="${esc(g)}" target="_blank" rel="noopener">🔎 Ver onde passa este jogo</a>
+    ${chips?`<p class="note">Emissoras que têm direitos desta competição no Brasil. <b>Cada jogo passa só em algumas delas.</b></p><div class="yt">${chips}</div>`:''}`;
+}
 const DEF_CH='ESPN Brasil | @ESPNBrasil\nTNT Sports Brasil | @TNTSportsBR\nCazéTV | @CazeTV';
 const API='https://site.api.espn.com/apis/';
 const $=s=>document.querySelector(s);
@@ -354,7 +389,7 @@ function matchCard(e){
   const row=c=>`<div class="tm ${c.winner?'win':''}">${isFav(e._lg,c.team)?'<span class="fv">★</span>':''}${tLogo(c)?`<img src="${esc(tLogo(c))}" alt="" loading="lazy">`:''}${esc(tName(c))}</div><div class="sc num">${pre?'':esc(c.score??'')}</div>`;
   const col=lg(e._lg).col;
   const fav=isFav(e._lg,h.team)||isFav(e._lg,a.team);
-  return `<button class="m${fav?' isfav':''}" style="--lc:${col}" data-ev="${esc(e.id)}" data-lg="${esc(e._lg)}"><div class="st ${st.cls}">${esc(st.txt)}</div>${row(h)}${row(a)}</button>`;
+  return `<button class="m${fav?' isfav':''}" style="--lc:${col}" data-ev="${esc(e.id)}" data-lg="${esc(e._lg)}"><div class="st ${st.cls}">${esc(st.txt)}</div>${row(h)}${row(a)}${e.status?.type?.state!=='post'&&WATCH[e._lg]?`<div class="tvl">📺 Onde assistir: toque para ver</div>`:''}</button>`;
 }
 const favs=()=>{const f=jget('favs',{});for(const k in f)if(typeof f[k]==='string')f[k]={n:f[k]};return f};
 const favKey=(code,team)=>team&&team.id?sp(code)+':'+team.id:'';
@@ -593,6 +628,7 @@ async function openMatch(code,id){
     <div class="board">${side(h)}<div><div class="big">${pre?'×':esc(h.score)+'–'+esc(a.score)}</div><div class="stt">${esc(st.cls?st.txt:pre?hm(new Date(e.date)):e.status?.type?.detail||st.txt)}</div></div>${side(a)}</div></div>
     <div class="sec"><p class="note" style="margin-top:14px">${esc(when)}${venue?' · '+esc(venue):''}</p>
     <button class="btn share" id="share">Compartilhar placar</button>
+    ${pre||e.status?.type?.state==='in'?watchHTML(code,`${tName(h)} x ${tName(a)} ${L.n} ${new Date(e.date).toLocaleDateString('pt-BR')}`):''}
     <h3>Compactos no YouTube</h3>${ytLinks(`${tName(h)} x ${tName(a)} ${L.sport?L.n+' ':''}melhores momentos`)}
     <div id="det"><p class="load">Carregando estatísticas…</p></div></div>`;
   $('#sheet').classList.add('on');document.body.style.overflow='hidden';
@@ -695,6 +731,7 @@ async function f1RacesHTML(){
       const list=stt!=='pre'&&res.length?`<ol class="f1r">${res.slice(0,n).map((r,i)=>`<li><span>${r.order||i+1}</span>${drvFlag(r)?`<img src="${esc(drvFlag(r))}" alt="">`:''}${favs()[drvKey(r.athlete)]?'<span class="fv">★</span>':''}${esc(drvName(r))}</li>`).join('')}</ol>`:'';
       return `<div class="f1s"><div class="row"><b>${esc(nm)}</b><span class="note">${tag}</span></div>${list}</div>`;
     }).join('');
+    if((e.competitions||[]).some(c=>c.status?.type?.state!=='post'))out+=watchHTML('f1',`F1 ${e.shortName||e.name||''}`);
     out+=ytLinks(`F1 ${e.shortName||e.name||''} melhores momentos`);
   });
   const cal=(d.leagues?.[0]?.calendar||[]).filter(x=>x&&(x.label||x.startDate));
