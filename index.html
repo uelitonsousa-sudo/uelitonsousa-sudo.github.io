@@ -559,7 +559,10 @@ async function renderFavs(m){
       const r=res[i],L=lg(v.lg),logo=safeUrl(v.logo);
       const head=`<div class="fhead">${logo?`<img src="${esc(logo)}" alt="">`:''}<div><h2>${esc(v.n)}</h2>${L?`<span class="note">${esc(L.n)}</span>`:''}</div><button class="star" data-fav="${esc(k)}" data-name="${esc(v.n)}" aria-pressed="true" aria-label="Tirar dos favoritos">★</button></div>`;
       if(r.status!=='fulfilled')return head+`<p class="note">${esc(r.reason&&r.reason.message||'Não consegui carregar a agenda.')}</p>`;
-      const box=(t,e)=>`<div><div class="cap">${t}</div>${e?matchCard(e):'<div class="empty sm">—</div>'}</div>`;
+      const fdate=e=>{const d=new Date(e.date),t=new Date(),dd=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(t.getFullYear(),t.getMonth(),t.getDate()))/864e5);
+        const w=d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'});
+        return dd===0?'hoje':dd===1?'amanhã · '+w:dd===-1?'ontem · '+w:w};
+      const box=(t,e)=>`<div><div class="cap">${t}${e?' · '+esc(fdate(e)):''}</div>${e?matchCard(e):'<div class="empty sm">—</div>'}</div>`;
       const nx=r.value.next,live=nx&&nx.status?.type?.state==='in';
       return head+`<div class="grid">${box(live?'Ao vivo':'Próximo jogo',nx)}${box('Último jogo',r.value.last)}</div>`;
     }).join('');
